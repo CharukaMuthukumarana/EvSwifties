@@ -9,9 +9,13 @@ import SwiftUI
 
 @main
 struct EvSwiftiesApp: App {
+    // Create a single instance of the ViewModel and inject it into the environment
+    @StateObject private var stationViewModel = StationViewModel()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(stationViewModel)
         }
     }
 }
