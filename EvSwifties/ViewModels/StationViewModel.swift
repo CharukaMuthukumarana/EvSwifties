@@ -3,30 +3,36 @@ import Combine
 
 class StationViewModel: ObservableObject {
     
-    // --- State for Nearby Search ---
+    // --- IMPORTANT ---
+    // PASTE YOUR API KEY FROM api-ninjas.com HERE
+    private let apiKey = "ZF05BLphH817v/IqZ7pf8Q==gU7IPPyx8JBsMEUk"
+    
+    private let evApiURL = "https://api.api-ninjas.com/v1/evcharger"
+    // We no longer need the cityApiURL
+
+    // State for Nearby Search
     @Published var nearbyStations: [Station] = []
     @Published var isNearbyLoading: Bool = false
     @Published var nearbyErrorMessage: String?
     
-    // --- State for Explore Tab ---
+    // State for Explore Tab
     @Published var exploreStations: [Station] = []
     @Published var isExploreLoading: Bool = false
     @Published var exploreErrorMessage: String?
     
-    private let apiKey = "3d89038d-2953-4dc4-8312-0be5412dcc03"
-    private let apiURL = "https://api.openchargemap.io/v3/poi/"
-
-    /// Fetches stations based on a specific latitude and longitude
-    func fetchStations(latitude: String, longitude: String) async {
-        // Basic validation
-        guard let lat = Double(latitude), let lon = Double(longitude) else {
-            nearbyErrorMessage = "Invalid coordinates. Please enter valid numbers."
+    /// Fetches stations based on a specific latitude and longitude (FOR SEARCH TAB)
+    func fetchStationsByCoord(latitude: String, longitude: String) async {
+        guard !apiKey.isEmpty && apiKey != "YOUR_API_KEY_HERE" else {
+            nearbyErrorMessage = "Please enter your API Key in StationViewModel.swift"
             return
         }
         
-        // Build the URL with parameters for lat/long search
-        // Fetches 50 results within a 20-mile radius
-        let urlString = "\(apiURL)?output=json&latitude=\(lat)&longitude=\(lon)&distance=20&distanceunit=Miles&maxresults=50&key=\(apiKey)"
+        guard let lat = Double(latitude), let lon = Double(longitude) else {
+            nearbyErrorMessage = "Invalid coordinates."
+            return
+        }
+        
+        let urlString = "\(evApiURL)?lat=\(lat)&lon=\(lon)&distance=10"
         
         guard let url = URL(string: urlString) else {
             nearbyErrorMessage = "Invalid URL"
@@ -36,50 +42,84 @@ class StationViewModel: ObservableObject {
         isNearbyLoading = true
         nearbyErrorMessage = nil
         
+        var request = URLRequest(url: url)
+        request.setValue(apiKey, forHTTPHeaderField: "X-Api-Key")
+        
+        let data: Data
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            
-            // Clear old results before decoding new ones
+            (data, _) = try await URLSession.shared.data(for: request)
+        } catch {
+            nearbyErrorMessage = "Network request failed: \(error.localizedDescription)"
+            isNearbyLoading = false
+            return
+        }
+
+        do {
             self.nearbyStations = []
-            
             let decoder = JSONDecoder()
             self.nearbyStations = try decoder.decode([Station].self, from: data)
-            
-            self.isNearbyLoading = false
-
-            
         } catch {
-            self.isNearbyLoading = false
-            self.nearbyErrorMessage = "Failed to fetch data: \(error.localizedDescription)"
-            print(error)
+            self.nearbyErrorMessage = "Failed to parse API response. See console for details."
+            print("--- DECODING ERROR (Nearby Search) ---")
+            print("Failed to decode JSON. Error: \(error)")
+            if let responseString = String(data: data, encoding: .utf8) {
+                print("Raw API Response: \(responseString)")
+            }
         }
+        
+        isNearbyLoading = false
     }
 
-    /// Fetches a default list of stations for the Explore tab
     func fetchExploreStations() async {
-        // Build the URL for the default "Explore" list (e.g., 50 results from the US)
-        let urlString = "\(apiURL)?output=json&countrycode=US&maxresults=50&key=\(apiKey)"
-        
-        guard let url = URL(string: urlString) else {
-            exploreErrorMessage = "Invalid URL"
+        guard !apiKey.isEmpty && apiKey != "YOUR_API_KEY_HERE" else {
+            exploreErrorMessage = "Please enter your API Key in StationViewModel.swift"
             return
         }
         
         isExploreLoading = true
         exploreErrorMessage = nil
         
+        // We will fetch stations from a hard-coded central location
+        let lat = 6.9072091
+        let lon = 79.8727407
+        let distance = 50 // 50km is the max allowed by the API
+        
+        let urlString = "\(evApiURL)?lat=\(lat)&lon=\(lon)&distance=\(distance)"
+        
+        guard let url = URL(string: urlString) else {
+            exploreErrorMessage = "Invalid URL"
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.setValue(apiKey, forHTTPHeaderField: "X-Api-Key")
+        
+        let data: Data
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            
+            (data, _) = try await URLSession.shared.data(for: request)
+        } catch {
+            exploreErrorMessage = "Network request failed: \(error.localizedDescription)"
+            isExploreLoading = false
+            return
+        }
+
+        do {
+            self.exploreStations = []
             let decoder = JSONDecoder()
             self.exploreStations = try decoder.decode([Station].self, from: data)
-            
-            self.isExploreLoading = false
-            
         } catch {
-            self.isExploreLoading = false
-            self.exploreErrorMessage = "Failed to fetch data: \(error.localizedDescription)"
-            print(error)
+            self.exploreErrorMessage = "Failed to parse API response. See console for details."
+            print("--- DECODING ERROR (Explore) ---")
+            print("Failed to decode JSON. Error: \(error)")
+            if let responseString = String(data: data, encoding: .utf8) {
+                print("Raw API Response: \(responseString)")
+            }
         }
+
+        isExploreLoading = false
     }
+
 }
+
+// Helper to allow throwing string errors
+extension String: Error {}

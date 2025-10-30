@@ -14,6 +14,11 @@ struct StationListView: View {
                     Text("Error: \(errorMessage)")
                         .foregroundColor(.red)
                         .padding()
+                } else if viewModel.exploreStations.isEmpty {
+                    // Show a message if the default search returned nothing
+                    Text("No stations found in the default area.")
+                        .foregroundColor(.secondary)
+                        .padding()
                 } else {
                     // Use the 'exploreStations' array
                     List(viewModel.exploreStations) { station in
@@ -21,7 +26,7 @@ struct StationListView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(station.name)
                                     .font(.headline)
-                                Text(station.city)
+                                Text(station.address)
                                     .font(.subheadline)
                                     .foregroundColor(.secondary)
                             }
@@ -32,6 +37,7 @@ struct StationListView: View {
             .navigationTitle("Explore Stations")
             .task {
                 // Call the 'fetchExploreStations' function
+                // when the view first appears.
                 if viewModel.exploreStations.isEmpty {
                     await viewModel.fetchExploreStations()
                 }
